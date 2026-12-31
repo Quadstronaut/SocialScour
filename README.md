@@ -3,7 +3,7 @@
 # 🔍 SocialScour
 
 **Multi-source social aggregator for rapid topic research.**  
-Given a topic, pull Reddit + Hacker News + IndieHackers + Google Trends into a single ranked Markdown digest — locally, privately, free.
+Given a topic, pull Reddit, Hacker News and IndieHackers into a single ranked Markdown digest, and save Google Trends data beside it. The LLM runs locally.
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white&style=flat-square)](https://www.python.org/)
 [![Ollama](https://img.shields.io/badge/Ollama-local%20LLM-black?logo=ollama&logoColor=white&style=flat-square)](https://ollama.com)
@@ -30,11 +30,14 @@ Given a topic, pull Reddit + Hacker News + IndieHackers + Google Trends into a s
 
 ---
 
+> [!NOTE]
+> **Maintenance:** not actively developed. The last code change was in May 2026.
+
 <a id="overview"></a>
 ## 🗺️ Overview
 
 SocialScour answers the question: *"Is this a real problem people care about?"*  
-It fetches, ranks, and summarises posts across four social platforms using a local Ollama LLM — no cloud API keys, no data leaving the box. The output artifact is a plain `.md` file ready for decision-support.
+It fetches, ranks, and summarises posts using a local Ollama LLM, with no cloud API keys. The summarising stays on your machine; your topic is still sent to the sources being searched. The output artifact is a plain `.md` file ready for decision-support.
 
 ### At a Glance
 
@@ -44,9 +47,9 @@ It fetches, ranks, and summarises posts across four social platforms using a loc
 | **LLM backend** | Ollama (always) — `qwen3-coder:30b` for reasoning, `bge-m3` for embeddings |
 | **Entry points** | `scour` CLI · `social-scraper-mcp` MCP server |
 | **Auth required** | None (public APIs and scrapers only) |
-| **Output** | Ranked Markdown digest + full audit trail (`ranked.jsonl`, `meta.json`) |
+| **Output** | Markdown digest + full audit trail (`ranked.jsonl`, `meta.json`) |
 | **Cache** | SQLite — 30-day TTL, keyed by post ID + model + role |
-| **Privacy** | All data on-box |
+| **Privacy** | LLM and stored data stay local; search queries go to the sources |
 
 ### Entry Points
 
@@ -91,7 +94,8 @@ flowchart TD
     CLI --> Fetch
     MCP --> Fetch
 
-    R & HN & IH & GT --> SCORE
+    R & HN & IH --> SCORE
+    GT --> RAW["raw/google_trends.json<br/>(saved, not summarised)"]
     EMB --> SCORE
     SCORE --> LLM
     LLM --> MD
@@ -111,7 +115,7 @@ ollama pull qwen3-coder:30b   # reasoning / summarization
 ollama pull bge-m3:latest     # embeddings (relevance ranking)
 ```
 
-- `trendspy` or `pytrends` for Google Trends (installed automatically)
+- `trendspy` for Google Trends (installed automatically; `pytrends` is an optional fallback you install yourself)
 
 ---
 
@@ -196,7 +200,7 @@ Fetch trending titles from configured sources, pick the top-N, and run `ask` on 
 | `--out PATH` | `data` | Output root |
 
 > [!NOTE]
-> `scour discover` uses a simple pick-first driver, not the full `smolagents.CodeAgent` loop described in the design spec. Functional for most use cases.
+> The CLI asks the LLM to pick topics; it is not the `smolagents.CodeAgent` loop in the design spec. The run stops after 5 steps, and each source's trend fetch counts as one, so with all sources only 2 topics are analysed even though `--top-n` defaults to 5.
 
 <a id="scour-timeline"></a>
 ### `scour timeline <SLUG>`
@@ -231,7 +235,13 @@ List recent runs newest-first.
 
 ### Add to Claude Code config
 
-Add to `.claude/settings.json` (project) or the global settings file:
+Register it with Claude Code:
+
+```bash
+claude mcp add social-scraper -- social-scraper-mcp
+```
+
+Or add this to `.mcp.json` in your project:
 
 ```json
 {
@@ -308,7 +318,7 @@ The LLM call cache lives at `cache/ollama_calls.sqlite` (30-day TTL, keyed by po
 - **Relative path defaults** — `data/` and `cache/` resolve relative to CWD. Run from the repo root or use `--out` with an absolute path.
 - **`--summarizer claude` has no effect** — the flag is accepted and stored in `meta.json` but nothing in the pipeline branches on it. Ollama is always used for all pipeline steps.
 - **LLM-driven subreddit discovery** selects general communities for niche topics. Use `--subreddits` to pin communities when you know them.
-- **`scour discover` uses a simple pick-first driver**, not the full `smolagents.CodeAgent` loop described in the design spec. Functional for most use cases.
+- **`scour discover` analyses fewer topics than `--top-n`** when several sources are on (see [`scour discover`](#scour-discover)).
 - **MCP `ask` tool missing `subreddits` param** — pin subreddits via the CLI for now.
 - No `--version`, `--dry-run`, `--explain`, or `scour doctor` subcommand yet.
 
@@ -340,6 +350,6 @@ pytest tests/e2e --e2e -v
 <a id="license"></a>
 ## 📄 License
 
-MIT. See source headers. Author: Quadstronaut.
+MIT. The repository has no `LICENSE` file. Author: Quadstronaut.
 
 Wiki: [github.com/Quadstronaut/SocialScour/wiki](https://github.com/Quadstronaut/SocialScour/wiki)
