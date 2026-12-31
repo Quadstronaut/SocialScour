@@ -33,6 +33,9 @@ Given a topic, pull Reddit, Hacker News and IndieHackers into a single ranked Ma
 > [!NOTE]
 > **Maintenance:** not actively developed. The last code change was in May 2026.
 
+> [!WARNING]
+> On 2026-12-31, with default settings, only Hacker News supplied posts: Reddit answered the default User-Agent with HTTP 403, and the IndieHackers page the scraper reads returned HTTP 404. A custom `REDDIT_USER_AGENT` and other networks were not tested.
+
 <a id="overview"></a>
 ## 🗺️ Overview
 
@@ -46,7 +49,7 @@ It fetches, ranks, and summarises posts using a local Ollama LLM, with no cloud 
 | **Data sources** | Reddit, Hacker News, IndieHackers, Google Trends |
 | **LLM backend** | Ollama (always) — `qwen3-coder:30b` for reasoning, `bge-m3` for embeddings |
 | **Entry points** | `scour` CLI · `social-scraper-mcp` MCP server |
-| **Auth required** | None (public APIs and scrapers only) |
+| **Auth required** | None is configured (public APIs and scrapers only). Reddit currently refuses the default User-Agent |
 | **Output** | Markdown digest + full audit trail (`ranked.jsonl`, `meta.json`) |
 | **Cache** | SQLite — 30-day TTL, keyed by post ID + model + role |
 | **Privacy** | LLM and stored data stay local; search queries go to the sources |
@@ -299,13 +302,13 @@ The LLM call cache lives at `cache/ollama_calls.sqlite` (30-day TTL, keyed by po
 
 | Source | Mechanism | Notes |
 |---|---|---|
-| Reddit | Public JSON API (no auth, no PRAW) | Rate-limited (2 s + jitter). Returns 403 if user-agent is flagged. |
+| Reddit | Public JSON API (no auth, no PRAW) | Rate-limited (2 s + jitter). **Currently blocked:** the default User-Agent gets HTTP 403. |
 | Hacker News | Algolia search API | Free, no auth. Fetches stories and comments. |
-| IndieHackers | HTML scraper (BeautifulSoup) | Fixed to the `ideas-and-validation` category. Brittle to HTML changes. |
+| IndieHackers | HTML scraper (BeautifulSoup) | **Currently broken:** the one page it reads, `ideas-and-validation`, returns HTTP 404. |
 | Google Trends | `trendspy` (primary) / `pytrends` (fallback) | Unofficial API; occasional 429s treated as best-effort. |
 
 > [!NOTE]
-> Reddit requires **no API credentials** — the client uses the public `.json` endpoint. If Reddit starts returning 403s, try setting a descriptive `REDDIT_USER_AGENT` value.
+> The Reddit client uses the public `.json` endpoint with no API credentials. You can set a descriptive `REDDIT_USER_AGENT` value; whether that lifts the 403 is not verified.
 
 ---
 
